@@ -1,65 +1,123 @@
+# Folder rules start with "/" where possible, so a new source folder that happens to be
+# called "data" or "results" is never hidden. Large files are matched by type instead.
+
+# Local-only workspace (never published)
+/Assets/
+/Others/
+/.context/
+/.claude/
+/.md/
+
+# Secrets and signing keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
-.Python
-env/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
 *.egg
+*.egg-info/
+.eggs/
+.venv/
+venv/
+/env/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
 
-# Checkpoints / Data / Cache
-*.pth
-*.h5
+# Datasets and caches, including the folders the apps create
+.cache/
+/data/
+/dataset/
+/datasets/
+/downloads/
+/Upload/
+/Desktop-App/cache/
+/Desktop-App/data/
+/Desktop-App/dataset/
+/Desktop-App/datasets/
+/Web-api/cache/
+/Web-api/data/
+/Web-api/dataset/
+/Web-api/datasets/
+/Web-api/results/
+/Web-api/static/exports/
+temp_zip/
+
+# Video, arrays and archives
 *.mp4
 *.avi
+*.mkv
+*.webm
+*.mov
 *.h264
-.ipynb_checkpoints/
-.cache/
-data/
-datasets/
-results/
-Upload/
+*.h5
+*.hdf5
+*.npy
+*.npz
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.zst
 
-# Explicitly allow tracking of trained/pretrained results and checkpoints in Desktop-App
-!Desktop-App/results/
-!Desktop-App/results/**
-!Desktop-App/results/**/*.pth
+# Model weights
+*.pth
+*.pt
+*.ptl
+*.ckpt
+*.onnx
+*.safetensors
+*.tflite
 
-# Explicitly allow tracking of sample videos in Desktop-App
-!Desktop-App/Sample-Video/
-!Desktop-App/Sample-Video/**
-!Desktop-App/Sample-Video/**/*.mp4
+# Experiment trackers. Event file names contain the computer name, so publish results as
+# CSV or JSON. Logs and result tables are not ignored, because they are the evidence for the paper.
+events.out.tfevents.*
+/runs/
+wandb/
 
+# Allowed: trained results, sample videos and models that the apps need
+!/Desktop-App/results/
+!/Desktop-App/results/**
+!/Desktop-App/Sample-Video/
+!/Desktop-App/Sample-Video/**
+!/Web-api/model/*.ptl
+!/Web-api/model/*.onnx
+!/Android/app/src/main/assets/**
 
-# IDE / Editors
+# Editors and operating system
 .idea/
 .vscode/
 *.swp
 *.swo
 Thumbs.db
+desktop.ini
 .DS_Store
+~$*
 
 # Android
 .gradle/
+.kotlin/
 local.properties
-.idea/caches/
-.idea/libraries/
 captures/
 .externalNativeBuild/
 .cxx/
-android/app/build/
-android/build/
+*.aab
+*.apk
+!/Android/apk/*.apk
+*.hprof

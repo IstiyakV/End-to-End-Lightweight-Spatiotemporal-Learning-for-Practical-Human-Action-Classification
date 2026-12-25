@@ -121,3 +121,9 @@ captures/
 *.apk
 !/Android/apk/*.apk
 *.hprof
+*.tex
+*.bib
+*.bbl
+*.pdf
+*.doc
+*.docx

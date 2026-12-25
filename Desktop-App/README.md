@@ -107,7 +107,7 @@ The **SOTA Bench** panel provides tools to compare your custom model directly ag
   * **Execute Benchmark:** Click `▶ Start SOTA Benchmark` to launch concurrent asynchronous evaluations across all selected models on your system device.
   * **Benchmark Results Grid:** Analyze the live comparative leaderboard:
     * **Prediction & Confidence:** Contrast predictions and active probability weights between models.
-    * **Latency Comparison:** Compare processing latency in milliseconds (e.g., `Ours R(2+1)D: 657ms` vs `TimeSformer: 5111ms`).
+    * **Latency Comparison:** Compare processing latency in milliseconds (median of 10 forward passes on this computer, without model loading or video decoding).
     * **Parameter Size & FLOPs:** Track architectural efficiency (parameters in millions, and computational complexity in GFLOPs).
     * **Summary Insight:** The tool automatically computes relative speedups and scale metrics (e.g. *Our model is 399x smaller than TimeSformer (304K vs 121M)*).
     * **Export Diagnostics:** Click `Export .md` or `Export .pdf` to save complete benchmark summaries as academic report sheets.

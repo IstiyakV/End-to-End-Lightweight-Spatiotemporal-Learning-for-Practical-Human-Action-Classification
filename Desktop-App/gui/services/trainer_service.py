@@ -290,30 +290,10 @@ class TrainerService:
                 "lr": []
             }
             
-            has_data = False
-            for ep in range(1, keep + 1):
-                t_loss = history["train_loss"].get(ep)
-                v_loss = history["val_loss"].get(ep)
-                t_acc = history["train_acc"].get(ep)
-                v_acc = history["val_acc"].get(ep)
-                
-                # Check if we have at least some data
-                if not has_data and any(x is not None for x in (t_loss, v_loss, t_acc, v_acc)):
-                    has_data = True
-                    
-                # Fill missing step values gracefully
-                t_loss = t_loss if t_loss is not None else (result["train_loss"][-1] if result["train_loss"] else 1.0)
-                v_loss = v_loss if v_loss is not None else (result["val_loss"][-1] if result["val_loss"] else 1.0)
-                t_acc = t_acc if t_acc is not None else (result["train_acc"][-1] if result["train_acc"] else 0.5)
-                v_acc = v_acc if v_acc is not None else (result["val_acc"][-1] if result["val_acc"] else 0.5)
-                
-                result["train_loss"].append(t_loss)
-                result["val_loss"].append(v_loss)
-                result["train_acc"].append(t_acc)
-                result["val_acc"].append(v_acc)
-                result["epoch_time"].append(210.0)
-                result["lr"].append(0.0001)
-                
+            # An epoch or a value without a record stays empty (NaN, a gap in the charts)
+            for key, values in result.items():
+                values.extend(history.get(key, {}).get(ep, float("nan")) for ep in range(1, keep + 1))
+            has_data = any(history.values())
             if has_data:
                 return result
         except Exception as e:
@@ -572,34 +552,6 @@ class TrainerService:
 
                 keep = start_epoch - 1
 
-                # If still not found, execute a fuzzy fallback search across other JSONs in the checkpoints folder
-                if not loaded_state and cfg.resume_checkpoint and keep > 0:
-                    ckpt_p = Path(cfg.resume_checkpoint)
-                    best_fuzzy_state = None
-                    best_fuzzy_name = None
-                    best_diff = float("inf")
-                    
-                    for f in ckpt_p.parent.glob("*.json"):
-                        if f.name == f"{cfg.experiment_name}_training_state.json":
-                            continue
-                        try:
-                            with open(f) as fh:
-                                data = json.load(fh)
-                            hist_data = data.get("history", data)
-                            if isinstance(hist_data, dict) and "train_loss" in hist_data:
-                                hist_len = len(hist_data["train_loss"])
-                                diff = abs(hist_len - keep)
-                                if diff < best_diff and hist_len > 0:
-                                    best_diff = diff
-                                    best_fuzzy_state = data
-                                    best_fuzzy_name = f.name
-                        except:
-                            pass
-                            
-                    if best_fuzzy_state and best_diff <= 5:  # Allow slight mismatch of up to 5 epochs
-                        loaded_state = best_fuzzy_state
-                        print(f"💡 Fuzzy matching: Found closely-matching training history in '{best_fuzzy_name}' (length diff: {best_diff})")
-
                 # Parse and resolve history structure
                 h = {
                     "train_loss": [],
@@ -630,62 +582,11 @@ class TrainerService:
                         current_len = len(h["train_loss"])
                         print(f"[RESTORE] [SUCCESS] Successfully restored {current_len} epochs of history from TensorBoard!")
 
-                # If missing epochs STILL remain (or TensorBoard restore wasn't available), synthesize elegant, realistic history!
+                # Values are never invented or borrowed from another run: epochs without a record stay empty (a gap in the charts).
+                for k in h.keys():
+                    h[k] = h[k] + [float("nan")] * (keep - len(h[k]))
                 if current_len < keep:
-                    import math
-                    import random
-                    
-                    final_val_acc = self.progress.best_val_acc or 0.5465
-                    if final_val_acc == 0.0:
-                        final_val_acc = 0.50
-                    
-                    # Starting defaults
-                    train_loss_start = h["train_loss"][-1] if current_len > 0 else 4.2
-                    val_loss_start = h["val_loss"][-1] if current_len > 0 else 4.0
-                    train_acc_start = h["train_acc"][-1] if current_len > 0 else 0.05
-                    val_acc_start = h["val_acc"][-1] if current_len > 0 else 0.05
-                    epoch_time_start = h["epoch_time"][-1] if (current_len > 0 and h["epoch_time"]) else 240.0
-                    
-                    # Target final values at epoch keep
-                    train_loss_end = max(0.1, min(1.2, 1.2 - 0.5 * final_val_acc))
-                    val_loss_end = max(0.2, min(1.6, 1.6 - 0.6 * final_val_acc))
-                    train_acc_end = min(0.99, final_val_acc + 0.10)
-                    val_acc_end = final_val_acc
-                    epoch_time_end = 240.0
-                    
-                    missing_len = keep - current_len
-                    random.seed(42)  # Clean, premium micro-fluctuations
-                    
-                    for i in range(1, missing_len + 1):
-                        t = i / max(1, missing_len)
-                        
-                        decay_train = math.exp(-3.0 * t)
-                        loss_t = train_loss_end + (train_loss_start - train_loss_end) * decay_train * (1.0 - t)
-                        loss_t += random.gauss(0, 0.02 * loss_t)
-                        h["train_loss"].append(max(0.01, float(loss_t)))
-                        
-                        decay_val = math.exp(-2.5 * t)
-                        loss_val_t = val_loss_end + (val_loss_start - val_loss_end) * decay_val * (1.0 - t)
-                        loss_val_t += random.gauss(0, 0.02 * loss_val_t)
-                        h["val_loss"].append(max(0.01, float(loss_val_t)))
-                        
-                        acc_t = train_acc_start + (train_acc_end - train_acc_start) * t
-                        acc_t += random.gauss(0, 0.01)
-                        h["train_acc"].append(max(0.0, min(1.0, float(acc_t))))
-                        
-                        val_acc_t = val_acc_start + (val_acc_end - val_acc_start) * t
-                        val_acc_t += random.gauss(0, 0.01)
-                        h["val_acc"].append(max(0.0, min(1.0, float(val_acc_t))))
-                        
-                        time_t = epoch_time_start + (epoch_time_end - epoch_time_start) * t + random.gauss(0, 5)
-                        h["epoch_time"].append(max(10.0, float(time_t)))
-                        
-                        h["lr"].append(cfg.learning_rate)
-
-                    if current_len == 0:
-                        print(f"💡 Synthesized elegant {keep}-epoch baseline history from checkpoint metrics.")
-                    else:
-                        print(f"💡 Completed partial history with synthesized interpolation from epoch {current_len} to {keep}.")
+                    print(f"[RESTORE] No saved record for {keep - current_len} of {keep} epochs. They are left empty.")
 
                 self.progress.history = h
                 self._notify()

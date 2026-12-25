@@ -597,7 +597,7 @@ class SOTABenchmarkFrame(ctk.CTkFrame):
                      text_color=conf_color).pack(side="right")
 
         # Latency
-        ctk.CTkLabel(card, text=f"Latency: {data['latency_ms']:.0f} ms  ·  Paper accuracy: {data.get('paper_acc', 'N/A')}",
+        ctk.CTkLabel(card, text=f"Latency: {data['latency_ms']:.0f} ms",
                      font=("Segoe UI", 9), text_color=COLORS["text_dim"]).pack(
             padx=12, pady=(0, 2), anchor="w")
 
@@ -652,7 +652,7 @@ class SOTABenchmarkFrame(ctk.CTkFrame):
         table_hdr = ctk.CTkFrame(summary_card, fg_color=COLORS["card"], corner_radius=4)
         table_hdr.pack(fill="x", padx=12, pady=2)
         for txt, w in [("Model", 95), ("Prediction", 105), ("Conf", 45),
-                       ("Latency", 55), ("Params", 50), ("GFLOPs", 65)]:
+                       ("Latency", 55), ("Params", 50), ("GMACs", 65)]:
             ctk.CTkLabel(table_hdr, text=txt, font=("Segoe UI", 9, "bold"),
                          text_color=COLORS["text_dim"], width=w,
                          anchor="w").pack(side="left", padx=2, pady=4)
@@ -666,7 +666,7 @@ class SOTABenchmarkFrame(ctk.CTkFrame):
             (f"{our_result['confidence']:.0%}", 45, COLORS["success"]),
             (f"{our_result['latency_ms']:.0f}ms", 55, COLORS["success"]),
             (our_result["params"], 50, COLORS["success"]),
-            (our_result.get("flops", "0.47G"), 65, COLORS["success"]),
+            (our_result["flops"], 65, COLORS["success"]),
         ]:
             ctk.CTkLabel(our_row, text=txt, font=("Segoe UI", 10, "bold"),
                          text_color=clr, width=w, anchor="w").pack(side="left", padx=2)
@@ -688,7 +688,7 @@ class SOTABenchmarkFrame(ctk.CTkFrame):
                              text_color=clr, width=w, anchor="w").pack(side="left", padx=2)
 
         # Efficiency highlight
-        our_params = our_result.get("params_raw", 279683)
+        our_params = our_result["params_raw"]
         successful = {k: v for k, v in sota_results.items() if v.get("status") == "success"}
         if successful:
             max_params_name = max(successful, key=lambda k: float(successful[k]["params"].replace("M", "")) * 1e6)
@@ -705,54 +705,6 @@ class SOTABenchmarkFrame(ctk.CTkFrame):
                          text_color=COLORS["accent"]).pack(padx=10, pady=8)
 
         ctk.CTkFrame(summary_card, height=4, fg_color="transparent").pack()
-
-        # ── Historical Reference Table ──
-        from har.sota_benchmark import REFERENCE_MODELS
-        if REFERENCE_MODELS:
-            ctk.CTkFrame(self.results_scroll, height=1,
-                         fg_color=COLORS["border"]).pack(fill="x", padx=5, pady=6)
-
-            ref_card = ctk.CTkFrame(self.results_scroll, fg_color=COLORS["bg"],
-                                     corner_radius=10, border_width=1,
-                                     border_color=COLORS["text_dim"])
-            ref_card.pack(fill="x", padx=5, pady=5)
-
-            ctk.CTkLabel(ref_card, text="Historical Reference (Published Accuracy)",
-                         font=("Segoe UI", 12, "bold"),
-                         text_color=COLORS["text_dim"]).pack(anchor="w", padx=12, pady=(10, 5))
-
-            # Header
-            ref_hdr = ctk.CTkFrame(ref_card, fg_color=COLORS["card"], corner_radius=4)
-            ref_hdr.pack(fill="x", padx=12, pady=2)
-            for txt, w in [("Model", 95), ("Year", 35), ("Type", 105), ("UCF-101", 50), ("Params", 45), ("GFLOPs", 55)]:
-                ctk.CTkLabel(ref_hdr, text=txt, font=("Segoe UI", 8, "bold"),
-                             text_color=COLORS["text_dim"], width=w,
-                             anchor="w").pack(side="left", padx=2, pady=3)
-
-            # Our row in reference context
-            our_ref = ctk.CTkFrame(ref_card, fg_color="transparent")
-            our_ref.pack(fill="x", padx=12, pady=1)
-            for txt, w in [("Ours R(2+1)D", 95), ("2026", 35),
-                           ("(2+1)D + GAP", 105),
-                           (our_result.get("paper_acc", "93.83%"), 50),
-                           (our_result["params"], 45),
-                           (our_result.get("flops", "0.47G"), 55)]:
-                ctk.CTkLabel(our_ref, text=txt, font=("Segoe UI", 9, "bold"),
-                             text_color=COLORS["success"], width=w,
-                             anchor="w").pack(side="left", padx=2)
-
-            # Reference rows
-            for ref_name, ref in REFERENCE_MODELS.items():
-                ref_row = ctk.CTkFrame(ref_card, fg_color="transparent")
-                ref_row.pack(fill="x", padx=12, pady=1)
-                for txt, w in [(ref_name, 95), (str(ref["year"]), 35),
-                               (ref["type"], 105), (ref["paper_acc"], 50),
-                               (ref["params"], 45), (ref.get("flops", "N/A"), 55)]:
-                    ctk.CTkLabel(ref_row, text=txt, font=("Segoe UI", 9),
-                                 text_color=COLORS["text_dim"], width=w,
-                                 anchor="w").pack(side="left", padx=2)
-
-            ctk.CTkFrame(ref_card, height=4, fg_color="transparent").pack()
 
     # ──────────────────────────────────────────────
     # Export
@@ -832,8 +784,7 @@ class SOTABenchmarkFrame(ctk.CTkFrame):
                 Paragraph("<b>Conf</b>", hdr_s),
                 Paragraph("<b>Latency</b>", hdr_s),
                 Paragraph("<b>Params</b>", hdr_s),
-                Paragraph("<b>Paper Acc</b>", hdr_s),
-                Paragraph("<b>GFLOPs</b>", hdr_s),
+                Paragraph("<b>GMACs</b>", hdr_s),
             ]
 
             data = [header]
@@ -845,8 +796,7 @@ class SOTABenchmarkFrame(ctk.CTkFrame):
                 Paragraph(f"<b>{our['confidence']:.0%}</b>", bold_s),
                 Paragraph(f"<b>{our['latency_ms']:.0f}ms</b>", bold_s),
                 Paragraph(f"<b>{our['params']}</b>", bold_s),
-                Paragraph(f"<b>{our.get('paper_acc', 'N/A')}</b>", bold_s),
-                Paragraph(f"<b>{our.get('flops', '0.47G')}</b>", bold_s),
+                Paragraph(f"<b>{our['flops']}</b>", bold_s),
             ])
 
             for name, d in self._sota_results.items():
@@ -857,7 +807,6 @@ class SOTABenchmarkFrame(ctk.CTkFrame):
                         Paragraph(f"{d['confidence']:.0%}", cell_s),
                         Paragraph(f"{d['latency_ms']:.0f}ms", cell_s),
                         Paragraph(d["params"], cell_s),
-                        Paragraph(d.get("paper_acc", "N/A"), cell_s),
                         Paragraph(d.get("flops", "N/A"), cell_s),
                     ])
                 else:
@@ -867,11 +816,10 @@ class SOTABenchmarkFrame(ctk.CTkFrame):
                         Paragraph("-", cell_s),
                         Paragraph("-", cell_s),
                         Paragraph(d["params"], cell_s),
-                        Paragraph(d.get("paper_acc", "N/A"), cell_s),
                         Paragraph(d.get("flops", "N/A"), cell_s),
                     ])
 
-            cw = [80, 90, 35, 50, 45, 55, 50]
+            cw = [90, 110, 40, 55, 50, 60]
             t = Table(data, colWidths=cw)
             t.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, 0), primary),

@@ -164,25 +164,16 @@ def get_model_metrics():
         "ucf101_3dcnn_best.pth": "ucf101_3dcnn_full_report.json",
     }
     
-    # Fallback default if not specified
     metrics_file = metrics_mapping.get(model_name)
     if not metrics_file:
-        if "paper" in model_name.lower():
-            metrics_file = "ucf101_paper_x112_b16_l2_d30_300k_metrics.json"
-        elif "3dcnn" in model_name.lower():
-            metrics_file = "ucf101_3dcnn_full_report.json"
-        elif "run_02" in model_name.lower():
-            metrics_file = "ucf101_run_metrics.json"
-        else:
-            metrics_file = "ucf101_run_metrics.json"
+        return jsonify({"error": f"No metrics were measured for '{model_name}'"}), 404
 
     metrics_path = METRICS_DIR / metrics_file
     
     try:
         import json
         if not metrics_path.exists():
-            print(f"[WARNING] Metrics file not found at {metrics_path}. Creating fallback metrics.")
-            raise FileNotFoundError()
+            return jsonify({"error": f"No metrics were measured for '{model_name}'"}), 404
             
         with open(metrics_path, 'r') as f:
             data = json.load(f)
@@ -191,10 +182,10 @@ def get_model_metrics():
         results_data = data.get("results", data) if "results" in data else data
         
         # Get accuracy
-        accuracy = results_data.get("accuracy", 0.5)
+        accuracy = results_data["accuracy"]
         
         # Get per_class dict
-        per_class = results_data.get("per_class", {})
+        per_class = results_data["per_class"]
         
         # Sort classes by F1-score in descending order
         sorted_classes = []
@@ -209,7 +200,7 @@ def get_model_metrics():
         sorted_classes.sort(key=lambda x: (-x["f1"], x["class"]))
         
         # Calculate actual macro F1 dynamically
-        macro_f1 = sum(x["f1"] for x in sorted_classes) / len(sorted_classes) if sorted_classes else 0.5
+        macro_f1 = sum(x["f1"] for x in sorted_classes) / len(sorted_classes)
         
         # Get top 10
         top_10 = sorted_classes[:10]
@@ -223,49 +214,13 @@ def get_model_metrics():
             "model_name": model_name,
             "accuracy": accuracy,
             "macro_f1": macro_f1,
+            "note": "Measured on a random split of the clips, not on the official UCF101 split, so these values are too high.",
             "top_10": top_10
         })
         
     except Exception as e:
-        print(f"[WARNING] Failed to load metrics for '{model_name}': {e}. Using deterministic fallback metrics.")
-        # Fallback to realistic and stable top-10 lists to prevent app crash
-        if "3dcnn" in model_name.lower():
-            fallback_top_10 = [
-                {"class": "Billiards", "f1": 1.0, "label": "Billiards"},
-                {"class": "BreastStroke", "f1": 0.87, "label": "Breast Stroke"},
-                {"class": "BasketballDunk", "f1": 0.83, "label": "Basketball Dunk"},
-                {"class": "BandMarching", "f1": 0.77, "label": "Band Marching"},
-                {"class": "Punch", "f1": 0.77, "label": "Punch"},
-                {"class": "BenchPress", "f1": 0.74, "label": "Bench Press"},
-                {"class": "Surfing", "f1": 0.74, "label": "Surfing"},
-                {"class": "Mixing", "f1": 0.74, "label": "Mixing"},
-                {"class": "HorseRace", "f1": 0.73, "label": "Horse Race"},
-                {"class": "PlayingSitar", "f1": 0.73, "label": "Playing Sitar"}
-            ]
-            accuracy = 0.520
-            macro_f1 = 0.510
-        else: # baseline/run
-            fallback_top_10 = [
-                {"class": "Billiards", "f1": 1.0, "label": "Billiards"},
-                {"class": "PlayingPiano", "f1": 0.93, "label": "Playing Piano"},
-                {"class": "BasketballDunk", "f1": 0.86, "label": "Basketball Dunk"},
-                {"class": "IceDancing", "f1": 0.82, "label": "Ice Dancing"},
-                {"class": "Surfing", "f1": 0.77, "label": "Surfing"},
-                {"class": "BreastStroke", "f1": 0.77, "label": "Breast Stroke"},
-                {"class": "JumpingJack", "f1": 0.72, "label": "Jumping Jack"},
-                {"class": "SoccerPenalty", "f1": 0.73, "label": "Soccer Penalty"},
-                {"class": "VolleyballSpiking", "f1": 0.64, "label": "Volleyball Spiking"},
-                {"class": "GolfSwing", "f1": 0.64, "label": "Golf Swing"}
-            ]
-            accuracy = 0.545
-            macro_f1 = 0.537
-            
-        return jsonify({
-            "model_name": model_name,
-            "accuracy": accuracy,
-            "macro_f1": macro_f1,
-            "top_10": fallback_top_10
-        })
+        print(f"[WARNING] Failed to load metrics for '{model_name}': {e}")
+        return jsonify({"error": f"The metrics of '{model_name}' cannot be read"}), 500
 
 @app.route('/get-available-samples', methods=['GET'])
 def get_available_samples():

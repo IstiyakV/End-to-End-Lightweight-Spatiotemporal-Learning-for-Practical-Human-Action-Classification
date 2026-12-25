@@ -227,9 +227,6 @@ class TransferLearningService:
                 metrics_path = METRICS_DIR / f"{self.config.model_name}_metrics.json"
                 metrics_data = {
                     "accuracy": self.progress.val_acc,
-                    "macro": {
-                        "f1": self.progress.val_acc
-                    },
                     "per_class": {}
                 }
                 with open(metrics_path, "w") as f:

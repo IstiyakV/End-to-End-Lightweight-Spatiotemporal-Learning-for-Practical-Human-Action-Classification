@@ -254,7 +254,8 @@ class ResultsViewerFrame(ctk.CTkFrame):
                     ax3.invert_yaxis()
                     self._style_ax(ax3)
 
-                info = f"Accuracy: {metrics['accuracy']:.2%} | Macro F1: {metrics['macro']['f1']:.4f}"
+                f1 = metrics.get("macro", {}).get("f1")
+                info = f"Accuracy: {metrics['accuracy']:.2%} | Macro F1: " + ("not measured" if f1 is None else f"{f1:.4f}")
                 self.info_lbl.configure(text=info, text_color=COLORS["success"])
             elif has_history:
                 best_val_acc = state.get("best_val_acc", state.get("best_acc", 0.0))
@@ -567,7 +568,7 @@ class ResultsViewerFrame(ctk.CTkFrame):
             dataset_path = config_dict.get("dataset_path", "")
             batch_size = config_dict.get("batch_size", 16)
             
-            update_progress("📁 Setting up validation stream...", 0.2)
+            update_progress("📁 Setting up the test clips...", 0.2)
             
             # Validate cache or video dataset paths existence
             if use_cache and cache_path and Path(cache_path).exists():
@@ -575,12 +576,14 @@ class ResultsViewerFrame(ctk.CTkFrame):
                     cache_dir=Path(cache_path),
                     batch_size=batch_size,
                     num_workers=0, # thread-safe 0 workers
+                    part="test",
                 )
             elif dataset_path and Path(dataset_path).exists():
                 _, val_loader, loader_classes = create_dataloaders(
                     data_dir=Path(dataset_path),
                     batch_size=batch_size,
                     num_workers=0,
+                    part="test",
                 )
             else:
                 # Path missing on this workstation! Show path error

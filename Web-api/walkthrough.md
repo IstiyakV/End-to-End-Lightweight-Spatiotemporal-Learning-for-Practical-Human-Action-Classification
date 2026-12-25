@@ -1,5 +1,7 @@
 # Walkthrough - Unified Human Action Recognition Web App
 
+> **Note (December 2026):** the models named here were trained on a random split of the clips. Some of the clips below, or other clips of the same source videos, may have been in the training data. The accuracy on this page is therefore too high and is not a test result.
+
 We have successfully engineered and verified the unified Single-Page Application (SPA) for **Lovely Unified Mindful Artificial Thought (LUMAT)** inside the [WebCode/](file:///e:/University/USW/Final%20Year%20Project/Project/Source%20Code/WebCode) directory. 
 
 By eliminating the separate PHP web servers and CORS network issues, the entire application now operates within a single, high-performance Flask environment. It loads the pre-trained 3D CNN model weights at startup, loads inputs, executes inference, and generates spatiotemporal Grad-CAM heatmap overlay GIFs smoothly.

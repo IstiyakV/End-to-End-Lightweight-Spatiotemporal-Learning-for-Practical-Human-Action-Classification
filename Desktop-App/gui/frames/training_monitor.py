@@ -402,8 +402,9 @@ class TrainingMonitorFrame(ctk.CTkFrame):
 
         h = progress.history
         if h.get("epoch_time"):
-            avg = sum(h["epoch_time"]) / len(h["epoch_time"])
-            self.card_speed.configure(text=f"{avg / 60:.1f} min/ep")
+            known = [t for t in h["epoch_time"] if t == t]  # epochs without a record are NaN
+            if known:
+                self.card_speed.configure(text=f"{sum(known) / len(known) / 60:.1f} min/ep")
 
         # Smart chart drawing: handle resets and redraws when history length changes
         current_last_drawn = getattr(self, "_last_drawn_epoch", 0)
@@ -460,8 +461,9 @@ class TrainingMonitorFrame(ctk.CTkFrame):
         epochs = list(range(1, n + 1))
 
         best_epoch = None
-        if h.get("val_acc"):
-            best_epoch = h["val_acc"].index(max(h["val_acc"])) + 1
+        known = [v for v in h.get("val_acc") or [] if v == v]  # epochs without a record are NaN
+        if known:
+            best_epoch = h["val_acc"].index(max(known)) + 1
 
         for ax in (self.ax_loss, self.ax_acc, self.ax_lr, self.ax_speed):
             ax.clear()

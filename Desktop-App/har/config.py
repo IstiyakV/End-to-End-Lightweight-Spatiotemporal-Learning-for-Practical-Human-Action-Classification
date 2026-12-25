@@ -52,7 +52,8 @@ ADAM_EPS = 1e-8        # ε
 WEIGHT_DECAY = 0.0     # No L2 reg in paper
 LABEL_SMOOTHING = 0.1  # Prevents overconfident predictions on 101 classes
 EARLY_STOPPING_PATIENCE = 15  # Stop if val_acc doesn't improve for N epochs
-VAL_SPLIT = 0.2        # 80/20 stratified split (Paper §III-B.4)
+VAL_SPLIT = 0.2        # share of source videos for validation, for datasets without official splits
+UCF_SPLIT = 1          # official UCF101 split: 1, 2 or 3
 RANDOM_SEED = 42
 
 # ──────────────────────────────────────────────

@@ -8,8 +8,8 @@ Supports two model sources:
     1. HuggingFace (transformers) — VideoMAE, TimeSformer, ViViT
     2. Torchvision — R(2+1)D-18, S3D, Swin3D-T, MViT-v2-S
 
-Plus reference-only models (paper accuracy only, no live inference):
-    Two-Stream CNN, C3D, TSN, I3D, SlowFast, UniFormer-B
+One video shows a prediction and a speed, not an accuracy. Accuracy on a test set comes from the experiment scripts
+in logged runs, never from fixed values in this file.
 
 Design:
     - Sequential inference: loads one SOTA model at a time to fit 6 GB VRAM.
@@ -45,7 +45,6 @@ SOTA_MODELS = {
         "year": 2022,
         "type": "Self-Supervised MAE + ViT",
         "num_frames": 16,
-        "paper_acc": "96.1%",
     },
     "TimeSformer": {
         "source": "huggingface",
@@ -55,7 +54,6 @@ SOTA_MODELS = {
         "year": 2021,
         "type": "Divided Space-Time Attention",
         "num_frames": 8,
-        "paper_acc": "96.0%",
     },
     "ViViT": {
         "source": "huggingface",
@@ -67,7 +65,6 @@ SOTA_MODELS = {
         "year": 2021,
         "type": "Video Vision Transformer",
         "num_frames": 32,
-        "paper_acc": "94.0%",
     },
 
     # ── Torchvision models (no extra package needed) ──
@@ -80,7 +77,6 @@ SOTA_MODELS = {
         "year": 2018,
         "type": "(2+1)D Factorised 3D",
         "num_frames": 16,
-        "paper_acc": "96.8%",
     },
     "S3D": {
         "source": "torchvision",
@@ -91,7 +87,6 @@ SOTA_MODELS = {
         "year": 2018,
         "type": "Separable 3D CNN",
         "num_frames": 16,
-        "paper_acc": "N/A",
     },
     "Swin3D-T": {
         "source": "torchvision",
@@ -102,7 +97,6 @@ SOTA_MODELS = {
         "year": 2022,
         "type": "Swin Transformer 3D",
         "num_frames": 16,
-        "paper_acc": "84.9%",
     },
     "MViT-v2-S": {
         "source": "torchvision",
@@ -113,24 +107,8 @@ SOTA_MODELS = {
         "year": 2022,
         "type": "Multi-scale ViT",
         "num_frames": 16,
-        "paper_acc": "81.2%",
     },
 }
-
-# ──────────────────────────────────────────────
-# Reference-Only Models (paper numbers, no live inference)
-# ──────────────────────────────────────────────
-REFERENCE_MODELS = {
-    "Two-Stream CNN": {"year": 2014, "type": "2D + Optical Flow", "paper_acc": "88.0%", "params": "12M", "flops": "20G"},
-    "C3D":            {"year": 2015, "type": "3D CNN",           "paper_acc": "82.3%", "params": "33M", "flops": "38.5G"},
-    "TSN":            {"year": 2016, "type": "2D + Segments",    "paper_acc": "94.2%", "params": "23M", "flops": "16G"},
-    "I3D (Two-Str.)": {"year": 2017, "type": "Inflated 3D",     "paper_acc": "97.9%", "params": "25M", "flops": "108G"},
-    "R(2+1)D-34":     {"year": 2018, "type": "(2+1)D Factorised", "paper_acc": "96.8%", "params": "63.6M", "flops": "152.9G"},
-    "SlowFast 8×8":   {"year": 2019, "type": "Dual-Path 3D",    "paper_acc": "94.2%", "params": "33.6M", "flops": "65.7G"},
-    "Video Swin-B":   {"year": 2022, "type": "Swin Transformer", "paper_acc": "84.9%*", "params": "88M", "flops": "282G"},
-    "UniFormer-B":    {"year": 2022, "type": "Conv + Attention", "paper_acc": "96.5%", "params": "50M", "flops": "259G"},
-}
-
 
 # ══════════════════════════════════════════════
 # Utility Functions
@@ -314,6 +292,35 @@ def extract_youtube_frames(url: str, n_frames: int = 16) -> List[np.ndarray]:
 # Our Model Inference
 # ══════════════════════════════════════════════
 
+def measure_macs(model, device: str) -> str:
+    """Multiply-accumulate operations of one forward pass at the configured input size, measured with thop."""
+    from . import config
+    try:
+        from thop import profile
+    except ImportError:
+        return "not measured"
+    dummy = torch.randn(1, 3, config.N_FRAMES, *config.IMG_SIZE).to(device)
+    return f"{profile(model, inputs=(dummy,), verbose=False)[0] / 1e9:.2f}G"
+
+
+def forward_ms(forward, device: str, warmup: int = 3, repeats: int = 10) -> float:
+    """Median time of one forward pass in milliseconds. Loading, downloading and video decoding are not included,
+    so all models are timed in the same way."""
+    cuda = device == "cuda" and torch.cuda.is_available()
+    times = []
+    with torch.no_grad():
+        for i in range(warmup + repeats):
+            if cuda:
+                torch.cuda.synchronize()
+            t0 = time.perf_counter()
+            forward()
+            if cuda:
+                torch.cuda.synchronize()
+            if i >= warmup:
+                times.append((time.perf_counter() - t0) * 1000)
+    return float(np.median(times))
+
+
 def run_our_model(
     video_path: str,
     checkpoint_path: str,
@@ -323,10 +330,11 @@ def run_our_model(
     from . import config
     from .predict import load_model, predict_video
 
-    t0 = time.perf_counter()
     model, class_names = load_model(checkpoint_path, device)
+    model.eval()
     result = predict_video(model, video_path, class_names, device)
-    latency = (time.perf_counter() - t0) * 1000
+    clip = torch.randn(1, 3, config.N_FRAMES, *config.IMG_SIZE).to(device)
+    latency = forward_ms(lambda: model(clip), device)
 
     total_params = sum(p.numel() for p in model.parameters())
 
@@ -336,11 +344,10 @@ def run_our_model(
         "latency_ms": latency,
         "params": f"{total_params / 1000:.0f}K",
         "params_raw": total_params,
-        "flops": "0.47G",
+        "flops": measure_macs(model, device),
         "all_probs": result.get("all_probs", {}),
         "year": 2026,
         "type": "(2+1)D Residual + GAP",
-        "paper_acc": "93.83%",
     }
 
 
@@ -388,6 +395,7 @@ def _infer_huggingface(info: Dict, frames: List[np.ndarray], device: str):
     with torch.no_grad():
         outputs = model(**processed)
         probs = torch.softmax(outputs.logits.float(), dim=-1)
+    latency = forward_ms(lambda: model(**processed), device)
 
     pred_idx = probs.argmax(-1).item()
     confidence = probs[0][pred_idx].item()
@@ -417,7 +425,7 @@ def _infer_huggingface(info: Dict, frames: List[np.ndarray], device: str):
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
-    return label, confidence, top5
+    return label, confidence, top5, latency
 
 
 def _infer_torchvision(info: Dict, frames: List[np.ndarray], device: str):
@@ -458,6 +466,7 @@ def _infer_torchvision(info: Dict, frames: List[np.ndarray], device: str):
     with torch.no_grad():
         output = model(input_tensor)
         probs = torch.softmax(output.float(), dim=-1)
+    latency = forward_ms(lambda: model(input_tensor), device)
 
     pred_idx = probs.argmax(-1).item()
     confidence = probs[0][pred_idx].item()
@@ -474,7 +483,7 @@ def _infer_torchvision(info: Dict, frames: List[np.ndarray], device: str):
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
-    return label, confidence, top5
+    return label, confidence, top5, latency
 
 
 def run_sota_benchmark(
@@ -502,7 +511,7 @@ def run_sota_benchmark(
             results[name] = {
                 "label": "Error", "confidence": 0, "latency_ms": 0,
                 "params": info["params"], "year": info["year"],
-                "type": info["type"], "paper_acc": info.get("paper_acc", "N/A"),
+                "type": info["type"],
                 "top5": [], "status": "error",
                 "error_msg": "Install: pip install transformers",
             }
@@ -514,8 +523,6 @@ def run_sota_benchmark(
             progress_callback(name, step, total, f"Loading {name}...")
 
         try:
-            t0 = time.perf_counter()
-
             # Sample the required number of frames
             num_frames = info.get("num_frames", 16)
             if len(frames) >= num_frames:
@@ -530,13 +537,11 @@ def run_sota_benchmark(
 
             # Dispatch to the right inference engine
             if source == "huggingface":
-                label, confidence, top5 = _infer_huggingface(info, sampled, device)
+                label, confidence, top5, latency = _infer_huggingface(info, sampled, device)
             elif source == "torchvision":
-                label, confidence, top5 = _infer_torchvision(info, sampled, device)
+                label, confidence, top5, latency = _infer_torchvision(info, sampled, device)
             else:
                 raise ValueError(f"Unknown source: {source}")
-
-            latency = (time.perf_counter() - t0) * 1000
 
             results[name] = {
                 "label": label,
@@ -546,7 +551,6 @@ def run_sota_benchmark(
                 "flops": info.get("flops", "N/A"),
                 "year": info["year"],
                 "type": info["type"],
-                "paper_acc": info.get("paper_acc", "N/A"),
                 "top5": top5,
                 "status": "success",
             }
@@ -566,7 +570,6 @@ def run_sota_benchmark(
                 "flops": info.get("flops", "?"),
                 "year": info.get("year", 0),
                 "type": info.get("type", "?"),
-                "paper_acc": info.get("paper_acc", "N/A"),
                 "top5": [],
                 "status": "error",
                 "error_msg": str(e),
@@ -601,8 +604,8 @@ def generate_benchmark_report(
     # ── Live Benchmark Table ──
     lines.append("## Live Benchmark Results")
     lines.append("")
-    lines.append("| Model | Year | Type | Prediction | Confidence | Latency (ms) | Params | GFLOPs | Paper Acc. |")
-    lines.append("|-------|------|------|------------|:----------:|:------------:|:------:|:------:|:---------:|")
+    lines.append("| Model | Year | Type | Prediction | Confidence | Latency (ms) | Params | GMACs |")
+    lines.append("|-------|------|------|------------|:----------:|:------------:|:------:|:------:|")
 
     # Our model row
     lines.append(
@@ -610,8 +613,7 @@ def generate_benchmark_report(
         f"**{our_result.get('type', '(2+1)D')}** | "
         f"**{our_result['label']}** | **{our_result['confidence']:.1%}** | "
         f"**{our_result['latency_ms']:.0f}** | **{our_result['params']}** | "
-        f"**{our_result.get('flops', '0.47G')}** | "
-        f"**{our_result.get('paper_acc', 'N/A')}** |"
+        f"**{our_result['flops']}** |"
     )
 
     for name, data in sota_results.items():
@@ -620,43 +622,24 @@ def generate_benchmark_report(
                 f"| {name} | {data['year']} | {data['type']} | "
                 f"{data['label']} | {data['confidence']:.1%} | "
                 f"{data['latency_ms']:.0f} | {data['params']} | "
-                f"{data.get('flops', 'N/A')} | "
-                f"{data.get('paper_acc', 'N/A')} |"
+                f"{data.get('flops', 'N/A')} |"
             )
         else:
             lines.append(
                 f"| {name} | {data['year']} | {data['type']} | "
-                f"Error | - | - | {data['params']} | {data.get('flops', '?')} | {data.get('paper_acc', 'N/A')} |"
+                f"Error | - | - | {data['params']} | {data.get('flops', '?')} |"
             )
 
     lines.append("")
 
-    # ── Reference Models Table ──
-    lines.append("## Historical Reference (Published Accuracy)")
-    lines.append("")
-    lines.append("| Model | Year | Type | UCF-101 Acc. | Params | GFLOPs |")
-    lines.append("|-------|------|------|:------------:|:------:|:------:|")
-
-    our_params = our_result.get("params_raw", 279683)
-    lines.append(
-        f"| **Ours (Compact R(2+1)D)** | **2026** | **(2+1)D Residual + GAP** | "
-        f"**{our_result.get('paper_acc', '93.83%')}** | **{our_result['params']}** | **{our_result.get('flops', '0.47G')}** |"
-    )
-
-    for name, ref in REFERENCE_MODELS.items():
-        lines.append(
-            f"| {name} | {ref['year']} | {ref['type']} | "
-            f"{ref['paper_acc']} | {ref['params']} | {ref.get('flops', 'N/A')} |"
-        )
-
-    lines.append("")
+    our_params = our_result["params_raw"]
 
     # ── Efficiency Analysis ──
     lines.append("## Efficiency Analysis")
     lines.append("")
-    lines.append("| Model | Params | Ratio vs Ours | Latency (ms) | GFLOPs |")
+    lines.append("| Model | Params | Ratio vs Ours | Latency (ms) | GMACs |")
     lines.append("|-------|:------:|:-------------:|:------------:|:------:|")
-    lines.append(f"| **Ours** | **{our_params:,}** | **1×** | **{our_result['latency_ms']:.0f}** | **{our_result.get('flops', '0.47G')}** |")
+    lines.append(f"| **Ours** | **{our_params:,}** | **1×** | **{our_result['latency_ms']:.0f}** | **{our_result['flops']}** |")
 
     for name, data in sota_results.items():
         param_str = data["params"].replace("M", "")
@@ -695,13 +678,16 @@ def generate_benchmark_report(
     lines.append("## Key Insights")
     lines.append("")
     lines.append(f"- Our model uses only **{our_params:,} parameters** (~{our_params/1e6:.2f}M)")
+    lines.append("- Latency is the median of 10 forward passes after 3 warm-up passes, without loading or video decoding. "
+                 "On a GPU the other models run in half precision and ours in full precision.")
+    lines.append("- GMACs of our model are measured here. Parameters and GMACs of the other models are copied from their publications.")
     lines.append(f"- Inference latency: **{our_result['latency_ms']:.0f} ms** on {('GPU' if torch.cuda.is_available() else 'CPU')}")
 
     successful = {k: v for k, v in sota_results.items() if v.get("status") == "success"}
     if successful:
         avg_sota_latency = np.mean([v["latency_ms"] for v in successful.values()])
         speedup = avg_sota_latency / max(our_result['latency_ms'], 1)
-        lines.append(f"- Average SOTA model latency: **{avg_sota_latency:.0f} ms** ({speedup:.1f}× slower)")
+        lines.append(f"- Average SOTA model latency: **{avg_sota_latency:.0f} ms** ({speedup:.1f}× ours)")
 
         largest = max(successful, key=lambda k: float(successful[k]["params"].replace("M", "")) * 1e6)
         ratio = float(successful[largest]["params"].replace("M", "")) * 1e6 / max(our_params, 1)

@@ -584,6 +584,9 @@ $(document).ready(function () {
                         `;
                         $container.append(itemHtml);
                     });
+                    if (response.note) {
+                        $container.append($('<div style="font-size: 12px; color: rgba(255,255,255,0.6); padding-top: 8px;"></div>').text(response.note));
+                    }
                     
                     // Animate the progress bars to their values
                     setTimeout(function () {
@@ -600,7 +603,7 @@ $(document).ready(function () {
             },
             error: function (xhr, status, error) {
                 console.error("[Metrics] Failed to fetch model metrics:", error);
-                $container.html('<div style="text-align: center; font-size: 13px; color: #ef4444;">Failed to load metrics</div>');
+                $container.html($('<div style="text-align: center; font-size: 13px; color: #ef4444;"></div>').text((xhr.responseJSON && xhr.responseJSON.error) || "Failed to load metrics"));
             }
         });
     }

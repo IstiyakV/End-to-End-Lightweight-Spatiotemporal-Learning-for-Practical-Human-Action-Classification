@@ -14,6 +14,7 @@ Implements paper equations:
 
 import os
 import random
+import re
 from pathlib import Path
 from typing import Tuple, List, Optional
 
@@ -21,7 +22,6 @@ import cv2
 import numpy as np
 import torch
 from torch.utils.data import Dataset, DataLoader
-from sklearn.model_selection import train_test_split
 
 from . import config
 
@@ -204,6 +204,51 @@ def collect_videos(
     return paths, labels
 
 
+def source_video(path: str) -> Optional[str]:
+    """Name of the source video a clip was cut from, or None if the file name does not tell."""
+    name = Path(path).stem
+    m = re.match(r"(v_.+_g\d+)_c\d+", name) or re.match(r"(.{11})_\d{6}_\d{6}", name)  # UCF101, Kinetics
+    return m.group(1) if m else None
+
+
+def split_videos(paths: List[str], labels: List[int], val_split: float, seed: int, part: str = "val") -> Tuple[List[int], List[int]]:
+    """
+    Indices of the training clips and of the clips to measure on. Clips of one source video never land on both sides.
+
+    UCF101: official split config.UCF_SPLIT. Its test clips are groups 1-7, 8-14 or 15-21 and are never trained on.
+    Groups 22-25 of the training list are the validation part ("val"), used to choose the best checkpoint.
+    "test" gives the official test clips, used only to report the final accuracy.
+    Other datasets: about `val_split` of the source videos of every class.
+    """
+    sources = [source_video(p) for p in paths]
+    groups = [re.match(r"v_.+_g(\d+)$", s or "") for s in sources]
+    if all(groups):
+        first = 7 * (config.UCF_SPLIT - 1) + 1
+        test = [first <= int(g.group(1)) < first + 7 for g in groups]
+        val = [int(g.group(1)) >= 22 for g in groups]
+        train_idx = [i for i in range(len(paths)) if not test[i] and not val[i]]
+        measured = [i for i in range(len(paths)) if (test if part == "test" else val)[i]]
+        print(f"UCF101 official split {config.UCF_SPLIT}: {len(train_idx)} train, {sum(val)} validation, {sum(test)} test clips")
+        return train_idx, measured
+
+    if None in sources:
+        print("WARNING: some file names do not show their source video. Clips of one video may be on both sides, "
+              "so the accuracy can be too high.")
+    by_class = {}
+    for i, (s, y) in enumerate(zip(sources, labels)):
+        by_class.setdefault(y, {}).setdefault(s or paths[i], []).append(i)
+    rng, train_idx, val_idx = random.Random(seed), [], []
+    for y in sorted(by_class):
+        videos = sorted(by_class[y])
+        rng.shuffle(videos)
+        want, taken = val_split * sum(len(by_class[y][v]) for v in videos), 0
+        for k, v in enumerate(videos):
+            to_val = taken < want and k < len(videos) - 1
+            taken += len(by_class[y][v]) if to_val else 0
+            (val_idx if to_val else train_idx).extend(by_class[y][v])
+    return sorted(train_idx), sorted(val_idx)
+
+
 def create_dataloaders(
     data_dir: Path,
     batch_size: int = config.BATCH_SIZE,
@@ -211,6 +256,7 @@ def create_dataloaders(
     seed: int = config.RANDOM_SEED,
     num_workers: int = config.NUM_WORKERS,
     subset_classes: Optional[List[str]] = None,
+    part: str = "val",
 ) -> Tuple[DataLoader, DataLoader, List[str]]:
     """
     Build train + val DataLoaders from a directory of class folders.
@@ -218,10 +264,11 @@ def create_dataloaders(
     Args:
         data_dir: Root directory with one subfolder per class.
         batch_size: Batch size for DataLoader.
-        val_split: Fraction for validation (Paper §III-B.4: 0.2).
+        val_split: Fraction of the source videos used for validation. Not used for UCF101, which has official splits.
         seed: Random seed for reproducible splits.
         num_workers: DataLoader workers.
         subset_classes: Optional list of class names to use (for 3-class experiments).
+        part: What the second loader holds, "val" or, for UCF101, "test" (official test clips).
 
     Returns:
         train_loader, val_loader, class_names
@@ -258,14 +305,10 @@ def create_dataloaders(
         classes = [idx_to_class[old] for old in sorted(valid_labels)]
         class_to_idx = {c: i for i, c in enumerate(classes)}
 
-    # Stratified 80/20 split (Paper III-B.4)
-    train_paths, val_paths, train_labels, val_labels = train_test_split(
-        paths, labels,
-        test_size=val_split,
-        random_state=seed,
-        stratify=labels,
-    )
-    print(f"Split: {len(train_paths)} train / {len(val_paths)} val")
+    train_idx, val_idx = split_videos(paths, labels, val_split, seed, part)
+    train_paths, train_labels = [paths[i] for i in train_idx], [labels[i] for i in train_idx]
+    val_paths, val_labels = [paths[i] for i in val_idx], [labels[i] for i in val_idx]
+    print(f"Split: {len(train_paths)} train / {len(val_paths)} {part}")
 
     train_ds = VideoDataset(train_paths, train_labels, is_train=True)
     val_ds = VideoDataset(val_paths, val_labels, is_train=False)
@@ -353,6 +396,7 @@ def create_cached_dataloaders(
     val_split: float = config.VAL_SPLIT,
     seed: int = config.RANDOM_SEED,
     num_workers: int = config.NUM_WORKERS,
+    part: str = "val",
 ) -> Tuple[DataLoader, DataLoader, List[str]]:
     """Build DataLoaders from cached .npy files. Much faster than video decoding."""
     import json
@@ -393,11 +437,10 @@ def create_cached_dataloaders(
         idx_to_class = {v: k for k, v in class_to_idx.items()}
         classes = [idx_to_class[old] for old in sorted(valid_labels)]
 
-    # Stratified split
-    train_paths, val_paths, train_labels, val_labels = train_test_split(
-        paths, labels, test_size=val_split, random_state=seed, stratify=labels,
-    )
-    print(f"Split: {len(train_paths)} train / {len(val_paths)} val")
+    train_idx, val_idx = split_videos(paths, labels, val_split, seed, part)
+    train_paths, train_labels = [paths[i] for i in train_idx], [labels[i] for i in train_idx]
+    val_paths, val_labels = [paths[i] for i in val_idx], [labels[i] for i in val_idx]
+    print(f"Split: {len(train_paths)} train / {len(val_paths)} {part}")
 
     preload = getattr(config, "PRELOAD_TO_RAM", False)
     train_ds = CachedVideoDataset(train_paths, train_labels, augment=True, preload=preload)

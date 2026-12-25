@@ -111,7 +111,6 @@ The **SOTA Bench** panel provides tools to compare your custom model directly ag
     * **Parameter Size & FLOPs:** Track architectural efficiency (parameters in millions, and computational complexity in GFLOPs).
     * **Summary Insight:** The tool automatically computes relative speedups and scale metrics (e.g. *Our model is 399x smaller than TimeSformer (304K vs 121M)*).
     * **Export Diagnostics:** Click `Export .md` or `Export .pdf` to save complete benchmark summaries as academic report sheets.
-  * **Historical Reference:** Consult the built-in reference grid showing published academic benchmark stats (accuracy, model type, parameters, and GFLOPs) for rapid academic citation compiling.
 
 ---
 

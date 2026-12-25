@@ -50,7 +50,7 @@ The local research workstation module containing the Tkinter-based interactive G
 * **Visual Graph Builder:** Construct custom convolutional network layers and trace dimensions.
 * **Stateful Monitor:** Training loop supervisor featuring live pause, resume, and history-safe retraining.
 * **Baseline Suite:** Preloaded with model weights discussed in the paper:
-  1. `R(2+1)D-Light 300k` (303,576 parameters, 82.06% accuracy on UCF101)
+  1. `R(2+1)D-Light 300k` (303,576 parameters). Its earlier accuracy figure came from a random split of the clips, in which clips of one video can be on both sides. It is withdrawn; results on the official UCF101 splits will follow.
   2. `Plain 3D CNN 292k` (292,325 parameters baseline)
   3. `R3D-18 Backbone` *(Note: Exceeds GitHub's 100MB limit. [Download the ~127MB weights from Google Drive](https://drive.google.com/drive/folders/1trLn6IUbMo0bZHRBSFoyu0O-hYnzXK3o?usp=sharing))*
 * **Logs & Metrics:** Complete TensorBoard run event logs and accuracy metrics reports.
@@ -65,7 +65,7 @@ The production Gunicorn/Flask cloud REST API and interactive web dashboard.
 ### 3. [📂 Android](./Android)
 The native Gradle-based Android Studio mobile edge client.
 * **Illustrated Documentation:** See the [detailed Android user guide and screenshots](./Android/README.md) for a complete visual breakdown.
-* **Camera Overlay HUD:** Operates a real-time camera stream overlay HUD processing sub-20ms frame classification queries.
+* **Camera Preview:** Shows the live camera picture. Live classification is not available yet.
 * **Conversational Helper:** Chat UI interface integrating action predictions into help assistance dialogs.
 * **Compiled Package:** Includes `apk/LUMAT.apk` ready for direct mobile installation.
 

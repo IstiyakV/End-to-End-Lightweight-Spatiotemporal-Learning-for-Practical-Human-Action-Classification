@@ -2,7 +2,7 @@
 
 Welcome to the **Lumat Edge HAR** mobile module, a premium native Android application for edge-computed spatiotemporal human action recognition. 
 
-This client operates as an interactive mobile deep learning workbench, allowing users to load optimized PyTorch Mobile Lite (`.ptl`) checkpoints and execute ultra-fast, completely offline, on-device inference, or seamlessly stream video inputs to high-performance cloud backends to compile spatiotemporal Grad-CAM attention overlays.
+This client operates as an interactive mobile deep learning workbench, allowing users to load optimized PyTorch Mobile Lite (`.ptl`) checkpoints and run offline, on-device inference, or seamlessly stream video inputs to high-performance cloud backends to compile spatiotemporal Grad-CAM attention overlays.
 
 ---
 
@@ -10,17 +10,8 @@ This client operates as an interactive mobile deep learning workbench, allowing 
 
 The application's interface features a sleek, dark HSL theme, providing three distinct spatiotemporal processing states:
 
-### 1. Real-Time Camera HUD Session (Lumat Edge HAR)
-Performs live frame-by-frame camera view analysis with on-device spatiotemporal classification and skeletal joint coordinates extraction:
-
-<p align="center">
-  <img src="images/realtime_hud.jpg" width="360" alt="Real-Time camera HUD View">
-</p>
-
-* **Core Features:**
-  * **Skeletal Joint Mapping:** Integrates real-time pose tracking to locate body joints before spatiotemporal inference.
-  * **Edge Performance:** Performs feedforward classification in a background thread at high frame rates (**~32 FPS**) and extremely low latency (**~4ms**).
-  * **HUD Interface:** Shows live confidence meters (e.g. `Billiards: 94.2%`) and features a one-click session control button to stop and clear viewfinder sessions.
+### 1. Camera Preview
+Shows the live camera picture and lets the user choose a model file. **Live classification is not available yet.** Earlier versions showed demonstration text here: random actions, "32 FPS", "4 ms" and a skeleton. None of it was measured, and it has been removed.
 
 ---
 
@@ -32,11 +23,10 @@ Loads serialized lightweight mobile checkpoints (`.ptl`) to classify local video
 </p>
 
 * **Core Features:**
-  * **PyTorch Mobile Lite Integration:** Runs lightweight, quantized deep learning backbones natively on smartphone NPU/CPUs.
+  * **PyTorch Mobile Lite Integration:** Runs the model on the CPU of the phone.
   * **Latency & Performance Metrics:** Automatically outputs a detailed execution checklist:
-    * **Execution Latency:** ~1762 ms (per 10-frame visual sequence).
-    * **Network Overhead:** **0.0 ms** (100% server-independent, fully offline!).
-    * **Spatiotemporal Grid:** Processes frames resized to a 224x224 spatial resolution.
+    * **Execution Latency:** time measured for this run, with video decoding.
+    * **Input:** 10 frames of 112x112 pixels.
   * **Chatbot Assistant Interface:** Displays friendly chatbot summaries describing model outcomes, classification confidences, and offline performance statistics.
 
 ---
@@ -58,6 +48,7 @@ Allows users to switch to online cloud mode to stream video segments to the Flas
 ## 📦 Pre-Built Release Binaries
 We have compiled and packaged a pre-built Android release binary for rapid evaluation:
 * **APK Location:** [📂 Android/apk/LUMAT.apk](apk/LUMAT.apk) *(Size: ~12.4 MB)*
+* **Note:** this file is an older build. Its camera screen still shows the demonstration text, not real predictions. Build from source for the corrected version.
 * **Prerequisites:** Android 9.0 (API Level 28) or higher with camera permissions granted.
 
 ---
@@ -99,7 +90,7 @@ If you wish to compile the application from scratch or customize the on-device i
 * **Hardware Device (Recommended):**
   1. Enable **Developer Options** and turn on **USB Debugging** on your Android smartphone (go to *Settings > About Phone*, tap *Build Number* 7 times, then go to *System > Developer Options*).
   2. Connect your phone to your workstation via USB.
-  3. Select your device from the hardware dropdown menu at the top of Android Studio, and click the green **Run (▶)** button to compile, deploy, and launch the HUD session instantly!
+  3. Select your device from the hardware dropdown menu at the top of Android Studio, and click the green **Run (▶)** button to compile, deploy, and launch the app.
 * **Software Emulator:** You can also run the app inside a simulated environment by creating a Virtual Device in the **Device Manager** panel and clicking the **Run (▶)** button.
 
 ---

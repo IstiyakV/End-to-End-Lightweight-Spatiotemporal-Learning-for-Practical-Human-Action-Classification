@@ -7,7 +7,7 @@
     android:background="#05030d"
     tools:context=".RealTimeCameraActivity">
 
-    <!-- Viewfinder Background Placeholder / Simulated Live Tracker -->
+    <!-- Camera preview -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -18,46 +18,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <!-- Simulated live video feed background (shown when camera texture is loading) -->
-        <ImageView
-            android:id="@+id/simulatedCameraBg"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:src="@drawable/bg_chat_bubble_ai"
-            android:scaleType="centerCrop"
-            android:alpha="0.2"
-            android:visibility="visible"/>
-
-        <!-- HUD Scanline Grid Overlay -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_chat_bubble_ai"
-            android:alpha="0.05"
-            android:layout_margin="10dp"/>
-
-        <!-- Holographic Vector Skeleton Outline Mockup -->
-        <RelativeLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center">
-
-            <!-- Glowing tracking skeleton circle target -->
-            <ImageView
-                android:layout_width="220dp"
-                android:layout_height="320dp"
-                android:src="@drawable/bg_chat_bubble_ai"
-                android:backgroundTint="#a855f7"
-                android:alpha="0.25"/>
-
-            <!-- Laser scanning line -->
-            <View
-                android:layout_width="240dp"
-                android:layout_height="2dp"
-                android:background="#a855f7"
-                android:layout_marginTop="160dp"
-                android:alpha="0.8"/>
-        </RelativeLayout>
     </FrameLayout>
 
     <!-- Overlay HUD UI Layer -->
@@ -176,7 +136,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="LOCAL INFERENCE EDGE CLASSIFIER"
+                android:text="CAMERA PREVIEW"
                 android:textColor="#8b82a0"
                 android:textSize="9sp"
                 android:textStyle="bold"
@@ -187,55 +147,19 @@
                 android:id="@+id/tvActiveModelLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Model: ucf101_run_best.ptl"
+                android:text="Model: none"
                 android:textColor="#8b82a0"
                 android:textSize="11sp"
                 android:layout_marginBottom="8dp"/>
 
-            <!-- Status Indicator Row -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="12dp">
-
-                <View
-                    android:layout_width="8dp"
-                    android:layout_height="8dp"
-                    android:background="@drawable/bg_chat_bubble_user"
-                    android:backgroundTint="#00FF66"
-                    android:layout_marginRight="6dp"/>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Skeletal Joints Map OK - Latency: 4ms - 32 FPS"
-                    android:textColor="#00FF66"
-                    android:textSize="12sp"
-                    android:textStyle="bold"/>
-            </LinearLayout>
-
-            <!-- Predicted Class Dynamic Label -->
+            <!-- The camera picture is not classified yet, so no action, confidence or speed is shown -->
             <TextView
                 android:id="@+id/liveActionClass"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Detected Action: Standing..."
+                android:text="Live classification is not available in this version."
                 android:textColor="#a855f7"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="6dp"/>
-
-            <!-- Live confidence visual scale -->
-            <ProgressBar
-                android:id="@+id/liveActionProgress"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:progressDrawable="@drawable/progress_bar_neon"
-                android:max="100"
-                android:progress="78"
+                android:textSize="16sp"
                 android:layout_marginBottom="20dp"/>
 
             <!-- Exit camera mode button -->
@@ -248,7 +172,7 @@
                 app:strokeColor="#FF3B30"
                 app:strokeWidth="1dp"
                 app:cornerRadius="5dp"
-                android:text="STOP REAL-TIME HUD SESSION"
+                android:text="CLOSE CAMERA"
                 android:textColor="#FF3B30"/>
         </LinearLayout>
     </RelativeLayout>

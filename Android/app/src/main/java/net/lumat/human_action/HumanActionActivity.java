@@ -44,7 +44,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 import abhishekti7.unicorn.filepicker.UnicornFilePicker;
 import abhishekti7.unicorn.filepicker.utils.Constants;
@@ -476,10 +475,9 @@ public class HumanActionActivity extends AppCompatActivity {
         scrollToBottom();
 
         mainHandler.postDelayed(() -> {
-            addAiMessage("Inference complete! 🏆\n\nThe PyTorch 3D CNN successfully predicted the action as **" + predictedClass + "** with a confidence rating of **" + String.format("%.1f%%", confidence) + "**.\n\n" +
+            addAiMessage("Inference complete! 🏆\n\nThe PyTorch 3D CNN predicted the action **" + predictedClass + "** with a confidence rating of **" + String.format("%.1f%%", confidence) + "**.\n\n" +
                     "⚡ **Cloud Performance:**\n" +
                     "• Round-trip Latency: **" + latencyMs + " ms**\n" +
-                    "• Backend Device: **NVIDIA GPU Accelerated**\n" +
                     "• Visualization: **Grad-CAM attention maps rendered**\n\n" +
                     "I have rendered the spatiotemporal Grad-CAM attention heatmap above showing exactly where the neural network's visual filters focused across the video's frames. How does it look?");
         }, 1200);
@@ -580,13 +578,20 @@ public class HumanActionActivity extends AppCompatActivity {
                         final double macroF1 = jsonObject.getDouble("macro_f1");
                         final JSONArray top10Array = jsonObject.getJSONArray("top_10");
                         
-                        runOnUiThread(() -> injectMetricsCard(selectedModelLabel, accuracy, macroF1, top10Array));
+                        final String note = jsonObject.optString("note");
+
+                        runOnUiThread(() -> {
+                            injectMetricsCard(selectedModelLabel, accuracy, macroF1, top10Array);
+                            if (!note.isEmpty()) {
+                                addAiMessage(note);
+                            }
+                        });
                     } catch (JSONException e) {
                         Log.e(TAG, "Error parsing metrics: " + e.getMessage());
                         runOnUiThread(() -> addAiMessage("Sorry! I encountered an error parsing the F1 metrics evaluation sheet for this model checkpoint."));
                     }
                 } else {
-                    runOnUiThread(() -> addAiMessage("Oops! The server returned an error trying to fetch the model metrics dashboard. Please try again."));
+                    runOnUiThread(() -> addAiMessage("The server has no measured metrics for this model."));
                 }
             }
 
@@ -1033,7 +1038,7 @@ public class HumanActionActivity extends AppCompatActivity {
         scrollToBottom();
 
         final String dynamicMessage = "Offline inference complete! 🏆\n\n" +
-                "The on-device PyTorch Mobile Lite model successfully predicted the action as **" + predictedClass + "** " +
+                "The on-device PyTorch Mobile Lite model predicted the action **" + predictedClass + "** " +
                 "with a confidence rating of **" + String.format("%.1f%%", confidence) + "**.\n\n" +
                 "⚡ **Offline Performance:**\n" +
                 "• Execution Latency: **" + latencyMs + " ms**\n" +
@@ -1281,7 +1286,7 @@ public class HumanActionActivity extends AppCompatActivity {
                     float maxVal = avgLogits[0];
                     int maxIdx = 0;
                     for (int i = 0; i < avgLogits.length; i++) {
-                        avgLogits[i] = avgLogits[i] / numSegments;
+                        avgLogits[i] = avgLogits[i] / segmentPredictions.size();
                         if (avgLogits[i] > maxVal) {
                             maxVal = avgLogits[i];
                             maxIdx = i;
@@ -1401,9 +1406,8 @@ public class HumanActionActivity extends AppCompatActivity {
         int numSegments = segmentPredictions.size();
         streamResultLatency.setText(String.format("Latency: %d ms (%d ms per segment)", latencyMs, latencyMs / numSegments));
         
-        // Randomly calculate mock processing FPS (usually 15-25 FPS for CPU decoding)
-        int randomFps = 18 + new Random().nextInt(6);
-        streamFpsFooter.setText("Streaming live... Processing: " + randomFps + " FPS");
+        // Measured: 10 frames per segment, model loading, video decoding and classification included
+        streamFpsFooter.setText(String.format("Processed %.1f frames per second", 10000.0 * numSegments / Math.max(1, latencyMs)));
 
         // 1. Draw Chronological Timeline segments
         LinearLayout timelineContainer = cardView.findViewById(R.id.timelineContainer);

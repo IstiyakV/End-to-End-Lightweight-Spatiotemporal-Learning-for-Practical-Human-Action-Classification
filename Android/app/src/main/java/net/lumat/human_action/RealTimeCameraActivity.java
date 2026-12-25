@@ -3,14 +3,9 @@ package net.lumat.human_action;
 import android.app.AlertDialog;
 import android.graphics.SurfaceTexture;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 import android.view.TextureView;
-import android.view.View;
 import android.widget.ImageButton;
-import android.widget.ImageView;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -21,7 +16,6 @@ import com.google.android.material.button.MaterialButton;
 
 import java.io.File;
 import java.util.List;
-import java.util.Random;
 
 public class RealTimeCameraActivity extends AppCompatActivity {
 
@@ -29,13 +23,10 @@ public class RealTimeCameraActivity extends AppCompatActivity {
 
     // View bindings
     private TextureView cameraTextureView;
-    private ImageView simulatedCameraBg;
     private ImageButton btnBackHeader;
     private MaterialButton btnSwitchCamera;
     private MaterialButton btnChangeModel;
     private TextView tvActiveModelLabel;
-    private TextView liveActionClass;
-    private ProgressBar liveActionProgress;
     private MaterialButton btnStopCamera;
 
     // Camera variables
@@ -44,16 +35,7 @@ public class RealTimeCameraActivity extends AppCompatActivity {
     private int currentCameraId = -1;
 
     // Active model variables
-    private String activeModelName = "ucf101_run_best.ptl";
-
-    // Simulator variables
-    private Handler simulatorHandler = new Handler(Looper.getMainLooper());
-    private Runnable simulatorRunnable;
-    private String[] mockActions = {
-            "Billiards (94.2%)", "Boxing/Punching (88.7%)", "Bench Press (91.0%)", 
-            "Biking/Cycling (96.5%)", "Breast Stroke (87.4%)", "Basketball Dunk (92.1%)", 
-            "Jumping Jacks (95.0%)", "Golf Swing (89.1%)", "Playing Piano (93.3%)"
-    };
+    private String activeModelName = "none";
 
     private TextureView.SurfaceTextureListener surfaceTextureListener = new TextureView.SurfaceTextureListener() {
         @Override
@@ -83,13 +65,10 @@ public class RealTimeCameraActivity extends AppCompatActivity {
 
         // Bind views
         cameraTextureView = findViewById(R.id.cameraTextureView);
-        simulatedCameraBg = findViewById(R.id.simulatedCameraBg);
         btnBackHeader = findViewById(R.id.btnBackHeader);
         btnSwitchCamera = findViewById(R.id.btnSwitchCamera);
         btnChangeModel = findViewById(R.id.btnChangeModel);
         tvActiveModelLabel = findViewById(R.id.tvActiveModelLabel);
-        liveActionClass = findViewById(R.id.liveActionClass);
-        liveActionProgress = findViewById(R.id.liveActionProgress);
         btnStopCamera = findViewById(R.id.btnStopCamera);
 
         // Click listeners
@@ -108,9 +87,6 @@ public class RealTimeCameraActivity extends AppCompatActivity {
             activeModelName = ptlFiles[0].getName();
         }
         tvActiveModelLabel.setText("Model: " + activeModelName);
-
-        // Start mock classifier
-        startSimulatorLoop();
     }
 
     private void startCameraPreview(SurfaceTexture surface) {
@@ -137,10 +113,6 @@ public class RealTimeCameraActivity extends AppCompatActivity {
 
             mCamera.setPreviewTexture(surface);
             mCamera.startPreview();
-
-            if (simulatedCameraBg != null) {
-                simulatedCameraBg.setVisibility(View.GONE);
-            }
         } catch (Exception e) {
             Log.e(TAG, "Failed to start camera preview: " + e.getMessage());
             Toast.makeText(this, "Failed to load camera preview", Toast.LENGTH_SHORT).show();
@@ -230,20 +202,6 @@ public class RealTimeCameraActivity extends AppCompatActivity {
         }).start();
     }
 
-    private void startSimulatorLoop() {
-        final Random random = new Random();
-        simulatorRunnable = new Runnable() {
-            @Override
-            public void run() {
-                String randomAction = mockActions[random.nextInt(mockActions.length)];
-                liveActionClass.setText("Detected Action: " + randomAction);
-                liveActionProgress.setProgress(60 + random.nextInt(40));
-                simulatorHandler.postDelayed(this, 1500);
-            }
-        };
-        simulatorHandler.post(simulatorRunnable);
-    }
-
     @Override
     protected void onResume() {
         super.onResume();
@@ -256,13 +214,5 @@ public class RealTimeCameraActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         stopCamera();
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (simulatorRunnable != null) {
-            simulatorHandler.removeCallbacks(simulatorRunnable);
-        }
     }
 }

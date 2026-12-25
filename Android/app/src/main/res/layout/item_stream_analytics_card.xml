@@ -144,7 +144,7 @@
             android:id="@+id/streamFpsFooter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Streaming live... Processing: 21 FPS"
+            android:text=""
             android:textColor="#00FF66"
             android:textSize="10sp"
             android:textStyle="bold"/>
